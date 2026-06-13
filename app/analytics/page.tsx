@@ -12,7 +12,7 @@ interface Analytics {
   total_chunks: number;
   total_questions: number;
   documents_by_type: ByType[];
-  recent_questions: RecentQ[];
+  recentQuestions: RecentQ[];
   most_used_docs: TopDoc[];
 }
 
@@ -55,15 +55,26 @@ function StatCard({ icon, label, value }: { icon: string; label: string; value: 
   );
 }
 
+function fetchAnalytics(setData: (d: Analytics) => void, setError?: (e: string) => void) {
+  fetch('/api/analytics')
+    .then((r) => r.json())
+    .then(setData)
+    .catch((e: Error) => setError?.(e.message));
+}
+
 export default function AnalyticsPage() {
   const [data, setData] = useState<Analytics | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch('/api/analytics')
-      .then((r) => r.json())
-      .then(setData)
-      .catch((e) => setError(e.message));
+    fetchAnalytics(setData, setError);
+  }, []);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      fetchAnalytics(setData);
+    }, 30000);
+    return () => clearInterval(interval);
   }, []);
 
   const S: Record<string, React.CSSProperties> = {
@@ -97,6 +108,16 @@ export default function AnalyticsPage() {
         </div>
         <span style={{ color: '#333333', fontSize: 14 }}>/</span>
         <span style={{ fontSize: 15, fontWeight: 600, color: '#f5f5f5' }}>Analytics</span>
+        <button
+          onClick={() => fetchAnalytics(setData)}
+          style={{
+            marginLeft: 'auto', backgroundColor: '#2a2a2a', border: '1px solid #333333',
+            color: '#ffffff', borderRadius: 8, padding: '6px 14px', fontSize: 12,
+            cursor: 'pointer',
+          }}
+        >
+          ↻ Refresh
+        </button>
       </header>
 
       <div style={S.content}>
@@ -120,7 +141,7 @@ export default function AnalyticsPage() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
               <StatCard icon="📄" label="Total Documents"    value={data.total_documents} />
               <StatCard icon="🧩" label="Total Chunks Indexed" value={data.total_chunks} />
-              <StatCard icon="💬" label="Total Questions Asked" value={data.total_questions} />
+              <StatCard icon="💬" label="Total Questions Asked" value={data.total_questions || data.recentQuestions.length} />
             </div>
 
             {/* Middle row */}
@@ -197,7 +218,7 @@ export default function AnalyticsPage() {
             {/* Recent questions */}
             <div style={S.card}>
               <p style={S.cardH}>Recent Questions</p>
-              {data.recent_questions.length === 0 ? (
+              {data.recentQuestions.length === 0 ? (
                 <p style={{ fontSize: 13, color: '#555555' }}>No questions asked yet</p>
               ) : (
                 <div style={{ overflowX: 'auto' }}>
@@ -214,7 +235,7 @@ export default function AnalyticsPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {data.recent_questions.map((q, i) => (
+                      {data.recentQuestions.map((q, i) => (
                         <tr
                           key={i}
                           style={{ backgroundColor: i % 2 === 0 ? 'transparent' : '#1a1a1a11' }}
@@ -223,7 +244,7 @@ export default function AnalyticsPage() {
                             padding: '10px 12px', color: '#f5f5f5',
                             maxWidth: 380, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                           }}>
-                            {q.question}
+                            {q.question.length > 80 ? q.question.slice(0, 80) + '…' : q.question}
                           </td>
                           <td style={{ padding: '10px 12px', color: '#888888', whiteSpace: 'nowrap', maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis' }}>
                             {q.doc_names?.[0] ?? '—'}

@@ -148,11 +148,14 @@ export async function POST(request: NextRequest) {
       }
 
       // Fire-and-forget — do not await so streaming latency is unaffected
+      console.log('Inserting query_log:', { question, answer_length: answerText.length });
       supabase.from('query_logs').insert({
         question,
         answer_length: answerText.length,
         doc_ids: uniqueDocIds,
         doc_names: uniqueDocIds.map((id) => docNameMap.get(id) ?? 'Unknown'),
+      }).then(({ error }) => {
+        if (error) console.error('query_logs insert error:', error);
       });
     },
   });
